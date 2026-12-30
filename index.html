@@ -8,7 +8,7 @@
 <title>pastastrip</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700&family=Shrikhand&display=swap">
 <style>
-:root{--butter:#ffdc7c;--ink:#3b1230;--pink:#c81e5b;--deep:#8f1144;--paper:#fffaf0}
+:root{--butter:#ffdf8a;--ink:#47130f;--pink:#c92a1e;--deep:#8e1b14;--paper:#fffaf0;--check:linear-gradient(90deg,#c92a1e8c 50%,#0000 50%) 0 0/32px 32px,linear-gradient(#c92a1e8c 50%,#0000 50%) 0 0/32px 32px}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 body{margin:0;background:var(--butter);color:var(--ink);font:17px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
@@ -28,14 +28,16 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,.btn:focus-withi
 @media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}}
 #stage{position:relative;aspect-ratio:4/3;background:#25091d;border:12px solid var(--ink);border-radius:20px;overflow:hidden}
 #view{width:100%;height:100%;display:block;object-fit:cover}
-.curtain{position:absolute;inset:0 50% 0 0;background:repeating-linear-gradient(90deg,var(--deep) 0 12px,var(--pink) 20px 32px,var(--deep) 44px);transition:transform .8s ease}
+.editing #view{touch-action:none;cursor:grab}
+.curtain{position:absolute;inset:0 50% 0 0;background:repeating-linear-gradient(90deg,#47130f59 0 6px,#0000 22px 34px,#47130f59 48px),var(--check) var(--paper);transition:transform .8s ease}
 .curtain+.curtain{inset:0 0 0 50%}
 .open .curtain{transform:translateX(-101%)}
 .open .curtain+.curtain{transform:translateX(101%)}
 #on{position:absolute;inset:0;margin:auto;width:max-content;height:max-content;max-width:90%}
 #count{position:absolute;inset:0;display:grid;place-items:center;font:400 130px/1 Shrikhand,serif;color:#fff;text-shadow:0 3px 18px #000a;pointer-events:none}
 #flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
-#strip{width:100%;max-width:420px;display:block;margin:auto;box-shadow:0 10px 28px #3b123040}
+#strip{width:100%;max-width:300px;display:block;margin:auto;box-shadow:0 10px 28px #47130f40}
+input[type=range]{display:block;width:100%;max-width:360px;height:44px;accent-color:var(--pink)}
 #file{position:absolute;opacity:0;width:1px;height:1px}
 #setup{max-width:680px}
 #setup section{background:var(--paper);border-radius:16px;padding:20px;margin:16px 0}
@@ -43,14 +45,55 @@ label{display:block;font-weight:600;margin:12px 0}
 input[type=text],textarea{display:block;width:100%;margin-top:4px;padding:12px;font:16px/1.4 Figtree,system-ui,sans-serif;border:2px solid var(--ink);border-radius:10px;background:#fff;color:var(--ink)}
 textarea{height:130px;font:13px/1.4 ui-monospace,monospace}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+body::before{content:"";display:block;height:32px;background:var(--check) var(--paper)}
+#home{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:24px;align-items:center;min-height:calc(100vh - 130px)}
+#home h1{font-size:clamp(52px,10vw,92px)}
+#home button{display:block;width:100%;max-width:360px;margin:12px 0;min-height:60px;font-size:19px}
+#home svg{width:100%;height:auto;display:block}
+@media(max-width:760px){#home{grid-template-columns:minmax(0,1fr);gap:4px;align-content:start}#home svg{max-width:340px;margin:auto;order:-1}}
+.form{max-width:520px}.form button{min-width:110px}
+.hint{font-size:15px;font-weight:400;display:block;margin-top:4px}
+#bar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-bottom:18px}
+#bar button{min-height:44px;padding:8px 16px;font-size:15px}
+#bar b{overflow-wrap:anywhere}
 </style>
 </head>
 <body>
 <main>
 
+<div id="home" hidden>
+  <div>
+    <h1>pastastrip</h1>
+    <p>A photobooth for two, even when you're apart. One of you goes first, then the other poses right beside them in the same picture.</p>
+    <button class="main" id="gocreate">Create a photobooth room</button>
+    <button id="goenter">Enter your photobooth room</button>
+    <p id="note" role="status"></p>
+  </div>
+  <svg viewBox="0 0 600 560" role="img" aria-label="A plate of spaghetti with a photo strip tucked into it" id="art"></svg>
+</div>
+
+<form id="create" class="form" hidden>
+  <h1>Create a photobooth room</h1>
+  <label>Type in your secret photobooth code<input type="text" id="ccode" maxlength="40" autocapitalize="off" autocomplete="off" spellcheck="false" required>
+    <span class="hint">At least 6 characters. Make it hard to guess, because anyone with the code can see your photos.</span></label>
+  <button type="button" id="suggest">Make one up for me</button>
+  <label>Your name<input type="text" id="n1" maxlength="20" required></label>
+  <label>Your friend's name<input type="text" id="n2" maxlength="20" required></label>
+  <label>Words on the strip<input type="text" id="cap" maxlength="36" placeholder="Happy birthday!"></label>
+  <div class="row"><button class="main">Submit</button><button type="button" class="back">Back</button></div>
+  <p id="cmsg" role="status"></p>
+</form>
+
+<form id="enter" class="form" hidden>
+  <h1>Enter your photobooth room</h1>
+  <label>Type in your secret photobooth code<input type="text" id="ecode" maxlength="40" autocapitalize="off" autocomplete="off" spellcheck="false" required></label>
+  <div class="row"><button class="main">Enter</button><button type="button" class="back">Back</button></div>
+  <p id="emsg" role="status"></p>
+</form>
+
 <div id="setup" hidden>
   <h1>Set up pastastrip</h1>
-  <p>Only you see this part, and you only do it once.</p>
+  <p>Only the site's owner does this, and only once.</p>
   <section>
     <h2>1. Make the photo storage</h2>
     <p>In Supabase, open your project's SQL Editor, paste this in and press Run.</p>
@@ -61,27 +104,30 @@ textarea{height:130px;font:13px/1.4 ui-monospace,monospace}
     <h2>2. Connect it</h2>
     <label>Project URL<input type="text" id="url" placeholder="https://abcdefghijklmnopqrst.supabase.co" autocapitalize="off" spellcheck="false"></label>
     <label>Publishable key (never the secret key)<input type="text" id="key" placeholder="sb_publishable_..." autocapitalize="off" spellcheck="false"></label>
-  </section>
-  <section>
-    <h2>3. Make it yours</h2>
-    <label>Your name<input type="text" id="n1" maxlength="24"></label>
-    <label>Your friend's name<input type="text" id="n2" maxlength="24"></label>
-    <label>Words on the strip<input type="text" id="cap" maxlength="40" value="Happy birthday!"></label>
-    <div class="row"><button class="main" id="make">Connect and open my booth</button></div>
+    <div class="row"><button class="main" id="make">Connect and download config.js</button></div>
+    <p>Then upload config.js to GitHub, next to index.html.</p>
   </section>
   <p id="smsg" role="status"></p>
 </div>
 
 <div id="app" hidden>
+  <div id="bar"><span>Room code: <b id="code"></b></span><button id="share">Copy the invite</button><button id="leave">Leave room</button></div>
   <h1 id="title"></h1>
   <p id="sub"></p>
   <div class="grid">
     <div>
       <div id="stage">
-        <canvas id="view" width="480" height="360" aria-label="Camera preview"></canvas>
+        <canvas id="view" width="480" height="360" aria-label="Your photo. Arrow keys move you, plus and minus zoom."></canvas>
         <div class="curtain"></div><div class="curtain"></div>
         <button class="main" id="on">Turn on the camera</button>
         <div id="count" aria-live="assertive"></div><div id="flash"></div>
+      </div>
+      <div id="edit" hidden>
+        <p id="ehint" style="margin:12px 0 0;font-weight:600">Drag to move. Pinch or use the slider to zoom.</p>
+        <div class="row chips" id="who" hidden></div>
+        <div class="row chips" id="pick"></div>
+        <label>Size<input type="range" id="zoom" min="40" max="250" value="100"></label>
+        <div class="row chips"><button id="all4">Use this spot for all 4</button><button id="undo">Put back</button><button id="redo">Retake this one</button></div>
       </div>
       <div id="shoot">
         <div class="row">
@@ -89,34 +135,38 @@ textarea{height:130px;font:13px/1.4 ui-monospace,monospace}
           <label class="btn" style="margin:0" for="file">Choose photos instead</label>
           <input type="file" id="file" accept="image/*" multiple>
         </div>
-        <div class="row chips" id="redo" hidden></div>
         <div class="row"><button class="main" id="ready" hidden>I'm ready</button></div>
       </div>
-      <div class="row"><button class="main" id="share" hidden>Copy the link for your friend</button>
+      <div class="row"><button id="swap" hidden></button>
         <button class="main" id="save" hidden>Download photo</button></div>
       <p id="msg" role="status"></p>
+      <h2>Backdrop</h2>
+      <div class="row chips" id="drops"></div>
+      <div class="row chips"><button id="front">Swap who's in front</button></div>
       <h2>Filter</h2>
       <div class="row chips" id="filters"></div>
       <div class="row"><button id="reset" hidden>Reset and start again</button></div>
     </div>
-    <canvas id="strip" width="1392" height="2256" role="img" aria-label="Your photo strip"></canvas>
+    <canvas id="strip" width="896" height="2720" role="img" aria-label="Your photo strip"></canvas>
   </div>
 </div>
 </main>
 
+<script src="config.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id), sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
-const enc=o=>btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
-const dec=s=>JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))));
-const base=location.href.split('#')[0];
-addEventListener('hashchange',()=>location.reload());
-
+const CFG=window.PASTASTRIP||null;
+const clean=c=>c.trim().toLowerCase().replace(/\s+/g,' ');
+const DOODLES={
+  bow:['M4 8L13 3 20 9 28 3 46 24Q50 22 54 24L72 3 80 9 87 3 96 8 93 53 87 58 80 52 72 58 54 37Q50 39 46 37L28 58 20 52 13 58 7 53Z','M46 24Q42 30 46 37M54 24Q58 30 54 37M41 26L28 17M41 35L28 44M59 26L72 17M59 35L72 44'],
+  penne:['M8 46L28 14 94 14 74 46Z','M22 38H76M27 30H81M32 22H86'],
+  shell:['M8 48Q8 6 50 5 92 6 92 48 70 38 50 57 30 38 8 48Z','M50 57V6M50 57Q28 36 26 13M50 57Q72 36 74 13M50 57Q20 40 12 28M50 57Q80 40 88 28']};
 const isPhoto=s=>typeof s==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(s);
-async function rpc(c,name,args={}){
+async function rpc(code,name,args={},c=CFG){
   let r;
-  try{r=await fetch(`https://${c.p}.supabase.co/rest/v1/rpc/${name}`,{method:'POST',headers:{apikey:c.k,'Content-Type':'application/json'},body:JSON.stringify({p_code:c.c,...args})})}
+  try{r=await fetch(`${c.url}/rest/v1/rpc/${name}`,{method:'POST',headers:{apikey:c.key,'Content-Type':'application/json'},body:JSON.stringify({p_code:code,...args})})}
   catch{throw Error("Can't reach the photo storage. Check your internet, or the Supabase project may be paused.")}
   if(!r.ok){
     if(r.status===401)throw Error("The storage didn't accept the publishable key.");
@@ -127,56 +177,80 @@ async function rpc(c,name,args={}){
 }
 
 /* ---------- setup ---------- */
-const sqlFor=code=>`create table if not exists public.booth_rooms (
-  code text primary key,
+const SQL=`create table if not exists public.pasta_rooms (
+  id text primary key,
+  meta jsonb not null,
   photos_a jsonb,
-  photos_b jsonb
+  photos_b jsonb,
+  touched timestamptz not null default now()
 );
-alter table public.booth_rooms enable row level security;
-revoke all on public.booth_rooms from public, anon, authenticated;
+alter table public.pasta_rooms enable row level security;
+revoke all on public.pasta_rooms from public, anon, authenticated;
 
-create or replace function public.booth_state(p_code text) returns jsonb
-language sql stable security definer set search_path = '' as $$
-  select jsonb_build_object('a', photos_a is not null, 'b', photos_b is not null)
-  from public.booth_rooms where code = p_code;
+create or replace function public.pasta_id(p_code text) returns text
+language sql immutable set search_path = '' as $$
+  select encode(sha256(convert_to(p_code, 'UTF8')), 'hex');
 $$;
 
-create or replace function public.booth_photos(p_code text) returns jsonb
+create or replace function public.pasta_create(p_code text, p_meta jsonb) returns text
+language plpgsql security definer set search_path = '' as $$
+begin
+  if p_code is null or length(p_code) < 6 or length(p_code) > 60
+     or p_meta is null or length(p_meta::text) > 600 then
+    raise exception 'bad room';
+  end if;
+  delete from public.pasta_rooms where touched < now() - interval '7 days';
+  if (select count(*) from public.pasta_rooms) >= 200 then return 'full'; end if;
+  insert into public.pasta_rooms (id, meta) values (public.pasta_id(p_code), p_meta)
+    on conflict do nothing;
+  if found then return 'ok'; end if;
+  return 'taken';
+end;
+$$;
+
+create or replace function public.pasta_state(p_code text) returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object('a', photos_a is not null, 'b', photos_b is not null, 'meta', meta)
+  from public.pasta_rooms
+  where id = public.pasta_id(p_code) and touched > now() - interval '7 days';
+$$;
+
+create or replace function public.pasta_photos(p_code text) returns jsonb
 language sql stable security definer set search_path = '' as $$
   select jsonb_build_object('a', photos_a, 'b', photos_b)
-  from public.booth_rooms where code = p_code;
+  from public.pasta_rooms
+  where id = public.pasta_id(p_code) and touched > now() - interval '7 days';
 $$;
 
-create or replace function public.booth_save(p_code text, p_side text, p_photos jsonb) returns boolean
+create or replace function public.pasta_save(p_code text, p_side text, p_photos jsonb) returns boolean
 language plpgsql security definer set search_path = '' as $$
 begin
   if p_side is null or p_side not in ('a','b') or p_photos is null
-     or jsonb_typeof(p_photos) <> 'array' or length(p_photos::text) > 4000000 then
+     or jsonb_typeof(p_photos) <> 'array' or length(p_photos::text) > 2000000 then
     raise exception 'bad photos';
   end if;
-  if p_side = 'a' then
-    update public.booth_rooms set photos_a = p_photos where code = p_code;
-  else
-    update public.booth_rooms set photos_b = p_photos where code = p_code;
-  end if;
+  update public.pasta_rooms set
+    photos_a = case when p_side = 'a' then p_photos else photos_a end,
+    photos_b = case when p_side = 'b' then p_photos else photos_b end,
+    touched = now()
+  where id = public.pasta_id(p_code);
   return found;
 end;
 $$;
 
-create or replace function public.booth_reset(p_code text) returns boolean
+create or replace function public.pasta_reset(p_code text) returns boolean
 language plpgsql security definer set search_path = '' as $$
 begin
-  update public.booth_rooms set photos_a = null, photos_b = null where code = p_code;
+  update public.pasta_rooms set photos_a = null, photos_b = null, touched = now()
+  where id = public.pasta_id(p_code);
   return found;
 end;
 $$;
 
-revoke all on function public.booth_state(text), public.booth_photos(text),
-  public.booth_save(text,text,jsonb), public.booth_reset(text) from public;
-grant execute on function public.booth_state(text), public.booth_photos(text),
-  public.booth_save(text,text,jsonb), public.booth_reset(text) to anon;
-
-insert into public.booth_rooms (code) values ('${code}') on conflict do nothing;
+revoke all on function public.pasta_id(text), public.pasta_create(text,jsonb), public.pasta_state(text),
+  public.pasta_photos(text), public.pasta_save(text,text,jsonb), public.pasta_reset(text) from public;
+grant execute on function public.pasta_create(text,jsonb), public.pasta_state(text),
+  public.pasta_photos(text), public.pasta_save(text,text,jsonb), public.pasta_reset(text) to anon;
 notify pgrst, 'reload schema';`;
 
 async function copy(text,btn){
@@ -184,30 +258,73 @@ async function copy(text,btn){
   try{await navigator.clipboard.writeText(text);btn.textContent='Copied!'}catch{btn.textContent="Couldn't copy";return false}
   setTimeout(()=>btn.textContent=old,1800);return true;
 }
+function saveFile(blob,name){const a=document.createElement('a'),u=URL.createObjectURL(blob);a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000)}
 function setup(){
-  $('setup').hidden=false;
-  const s=store.get('booth-setup')||{};
-  s.code=s.code||[...crypto.getRandomValues(new Uint8Array(12))].map(b=>b.toString(16).padStart(2,'0')).join('');
-  store.set('booth-setup',s);
-  $('sql').value=sqlFor(s.code);
-  $('copysql').onclick=async()=>{if(!await copy($('sql').value,$('copysql')))$('sql').select()};
-  for(const id of['url','key','n1','n2','cap']){
-    if(s[id]!=null)$(id).value=s[id];
-    $(id).oninput=()=>{s[id]=$(id).value;store.set('booth-setup',s)};
-  }
+  $('setup').hidden=false;$('sql').value=SQL;
+  $('copysql').onclick=async()=>{if(!await copy(SQL,$('copysql')))$('sql').select()};
   $('make').onclick=async()=>{
-    const say=t=>$('smsg').textContent=t, p=($('url').value.match(/([a-z0-9]{20})\.supabase\.co/)||[])[1], k=$('key').value.trim();
+    const say=t=>$('smsg').textContent=t, p=($('url').value.match(/([a-z0-9]{20})\.supabase\.co/)||[])[1], key=$('key').value.trim();
     if(!p)return say("That project URL doesn't look right. It ends in .supabase.co.");
-    let role='';try{role=dec(k.split('.')[1]).role}catch{}
-    if(k.startsWith('sb_secret_')||role==='service_role'){$('key').value='';s.key='';store.set('booth-setup',s);return say("That's the secret key, so I cleared it. Use the publishable one.")}
-    if(!k.startsWith('sb_publishable_')&&role!=='anon')return say("That key doesn't look right. It starts with sb_publishable_.");
-    const c={p,k,c:s.code,a:$('n1').value.trim()||'Me',b:$('n2').value.trim()||'You',t:$('cap').value.trim()};
+    let role='';try{role=JSON.parse(atob(key.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))).role}catch{}
+    if(key.startsWith('sb_secret_')||role==='service_role'){$('key').value='';return say("That's the secret key, so I cleared it. Use the publishable one.")}
+    if(!key.startsWith('sb_publishable_')&&role!=='anon')return say("That key doesn't look right. It starts with sb_publishable_.");
+    const c={url:`https://${p}.supabase.co`,key};
     say('Checking the connection...');$('make').disabled=true;
     try{
-      if(!await rpc(c,'booth_state'))throw Error('Connected, but the room is missing. Copy the setup code again and run it.');
-      location.hash='me.'+enc(c);
-    }catch(e){say(e.message);$('make').disabled=false}
+      await rpc('connection-check','pasta_state',{},c);
+      saveFile(new Blob([`window.PASTASTRIP=${JSON.stringify(c)};\n`],{type:'text/javascript'}),'config.js');
+      say('Connected! config.js is in your downloads. Upload it to GitHub next to index.html.');
+    }catch(e){say(e.message)}
+    $('make').disabled=false;
   };
+}
+
+/* ---------- front page ---------- */
+function home(){
+  const views=['home','create','enter'],go=v=>{for(const x of views)$(x).hidden=x!==v;scrollTo(0,0)};
+  const open=(code,side)=>{store.set('pasta-room',{code,side});location.reload()};
+  const made=()=>store.get('pasta-made')||[];
+  go('home');art();
+  $('note').textContent=store.get('pasta-note')||'';store.set('pasta-note','');
+  $('gocreate').onclick=()=>go('create');$('goenter').onclick=()=>go('enter');
+  for(const b of document.querySelectorAll('.back'))b.onclick=()=>go('home');
+  $('suggest').onclick=()=>{
+    const w=['rigatoni','fusilli','penne','ravioli','farfalle','linguine','orzo','gnocchi','lasagna','ziti'],t=['basil','pesto','tomato','ricotta','garlic','truffle','olive','lemon','chilli','butter'],n=crypto.getRandomValues(new Uint32Array(3));
+    $('ccode').value=`${w[n[0]%10]}-${t[n[1]%10]}-${String(n[2]%1000000).padStart(6,'0')}`;
+  };
+  const submit=(form,msg,run)=>$(form).onsubmit=async e=>{
+    e.preventDefault();const b=$(form).querySelector('.main');b.disabled=true;$(msg).textContent='One moment...';
+    try{$(msg).textContent=await run()||''}catch(x){$(msg).textContent=x.message}
+    b.disabled=false;
+  };
+  submit('create','cmsg',async()=>{
+    const code=clean($('ccode').value),a=$('n1').value.trim(),b=$('n2').value.trim();
+    if(code.length<6)return 'Your code needs at least 6 characters.';
+    if(!a||!b)return 'Add both names.';
+    const res=await rpc(code,'pasta_create',{p_meta:{a,b,t:$('cap').value.trim()||'pastastrip'}});
+    if(res==='taken')return 'That code is already used. Try a different one.';
+    if(res==='full')return 'All the rooms are full right now. Try again in a few days.';
+    store.set('pasta-made',[...made(),code].slice(-30));open(code,'a');
+  });
+  submit('enter','emsg',async()=>{
+    const code=clean($('ecode').value);
+    if(!await rpc(code,'pasta_state'))return "There's no room with that code. Check the spelling with your friend.";
+    open(code,made().includes(code)?'a':'b');
+  });
+}
+function art(){
+  let seed=7;const R=(a,b)=>{seed=(seed*16807)%2147483647;return a+(b-a)*seed/2147483647};
+  const noodle=d=>`<path d="${d}" fill="none" stroke="#c98a1f" stroke-width="15" stroke-linecap="round"/><path d="${d}" fill="none" stroke="#ffd15c" stroke-width="10" stroke-linecap="round"/>`;
+  const loops=n=>Array.from({length:n},()=>{const x=R(175,425),w=R(50,105),y=R(395,455),h=R(45,120)*(1-Math.abs(x-300)/210);return noodle(`M${x-w} ${y}C${x-w} ${y-h} ${x+w} ${y-h-R(0,25)} ${x+w} ${y}S${x-w/2} ${y+R(20,40)} ${x-w/3} ${y-R(0,20)}`)}).join('');
+  const d=(k,x,y,s,a)=>`<g transform="translate(${x} ${y}) rotate(${a}) scale(${s}) translate(-50 -30)" stroke="#47130f" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="${DOODLES[k][0]}" fill="#fff1c4"/><path d="${DOODLES[k][1]}" fill="none"/></g>`;
+  const frames=[['#c92a1e','bow'],['#2f7a43','shell'],['#e98a1b','penne'],['#c92a1e','shell']];
+  const strip=`<g transform="translate(330 38) rotate(9)"><rect width="140" height="430" rx="5" fill="#fffaf0" stroke="#47130f" stroke-width="4"/>${frames.map((f,i)=>`<rect x="13" y="${13+i*98}" width="114" height="88" fill="${f[0]}"/>${d(f[1],70,57+i*98,.8,i%2?8:-8)}`).join('')}</g>`;
+  const leaf=(x,y,a)=>`<g transform="translate(${x} ${y}) rotate(${a})"><path d="M0 0Q22 -34 62 -8 34 26 0 0Z" fill="#2f7a43" stroke="#47130f" stroke-width="3"/><path d="M4 0Q30 -10 54 -8" fill="none" stroke="#bfe0a0" stroke-width="3"/></g>`;
+  const ball=(x,y,r)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="#8a3d1f" stroke="#47130f" stroke-width="4"/><path d="M${x-r*.5} ${y-r*.3}q${r*.3} ${-r*.4} ${r*.7} ${-r*.3}" stroke="#c97a4a" stroke-width="5" fill="none" stroke-linecap="round"/>`;
+  const strands=Array.from({length:7},(_,i)=>noodle(`M${178+i*9} 215C${170+i*10} 290 ${150+i*18} 320 ${165+i*20} 420`)).join('');
+  const twirl=Array.from({length:7},(_,i)=>{const w=20+Math.sin(i/6*Math.PI)*24,y=142+i*13;return noodle(`M${205-w} ${y}Q205 ${y+22} ${205+w} ${y-5}`)}).join('');
+  const fork=`<path d="M205 -10V92M181 60V104Q181 122 205 122 229 122 229 104V60M205 92V170M181 100V160M229 100V160" fill="none" stroke="#47130f" stroke-width="15" stroke-linecap="round"/><path d="M205 -10V92M181 100V160M205 92V170M229 100V160M181 100Q181 118 205 118 229 118 229 100" fill="none" stroke="#d9dde0" stroke-width="8" stroke-linecap="round"/>`.replace('M181 60V104Q181 122 205 122 229 122 229 104V60','M181 104Q181 122 205 122 229 122 229 104');
+  $('art').innerHTML=`<ellipse cx="300" cy="462" rx="285" ry="84" fill="#47130f"/><ellipse cx="300" cy="452" rx="282" ry="82" fill="#fffaf0"/><ellipse cx="300" cy="446" rx="222" ry="58" fill="#c92a1e"/>${loops(10)}${strip}${strands}${loops(20)}${ball(215,398,30)}${ball(335,414,33)}${leaf(262,385,-18)}${leaf(262,392,160)}${fork}${twirl}`;
 }
 
 /* ---------- filters ---------- */
@@ -233,63 +350,199 @@ function filter(ctx,x0,y0,w,h,name){
   ctx.putImageData(im,x0,y0);
 }
 
+/* ---------- cutting people out of their background (runs on the phone, nothing is uploaded) ---------- */
+const CUT='https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation@0.1.1675465747/';
+let cutter=null,cutState='loading',cutQueue=Promise.resolve();
+const newCanvas=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
+const px=c=>c.getContext('2d',{willReadFrequently:true});
+async function loadCutter(){
+  const slow=sleep(45000).then(()=>{throw Error('slow')});slow.catch(()=>{});
+  try{
+    await Promise.race([slow,(async()=>{
+      await new Promise((ok,no)=>{const e=document.createElement('script');e.src=CUT+'selfie_segmentation.js';e.crossOrigin='anonymous';e.onload=ok;e.onerror=no;document.head.append(e)});
+      const c=new SelfieSegmentation({locateFile:f=>CUT+f});c.setOptions({modelSelection:0});
+      const w=newCanvas(480,360);px(w).fillRect(0,0,480,360);c.onResults(()=>{});await c.send({image:w});cutter=c;
+    })()]);cutState='ready';
+  }catch(e){console.warn(e);cutState='failed'}
+}
+// gives back the same picture with a see-through background, or null if that fails
+function cutOut(src){
+  const job=cutQueue.then(async()=>{
+    if(cutState!=='ready')return null;
+    try{
+      const w=src.width,h=src.height,m=newCanvas(w,h),mx=px(m);
+      cutter.onResults(o=>{mx.clearRect(0,0,w,h);mx.drawImage(o.segmentationMask,0,0,w,h)});
+      // the library returns a blank "everything is a person" mask when the input size changes, so keep it fixed and retry
+      const small=newCanvas(480,360);small.getContext('2d').drawImage(src,0,0,480,360);
+      let M;
+      for(let t=0;t<4;t++){
+        await cutter.send({image:small});M=mx.getImageData(0,0,w,h).data;
+        let full=0,n=0;for(let i=3;i<M.length;i+=404){n++;if(M[i]>240)full++}
+        if(full/n<.96)break;
+      }
+      const out=newCanvas(w,h),ox=px(out);ox.drawImage(src,0,0);
+      const im=ox.getImageData(0,0,w,h),d=im.data,edge=w*.04;let seen=0;
+      for(let y=0,i=3;y<h;y++)for(let x=0;x<w;x++,i+=4){
+        const a=Math.max(0,Math.min(1,(M[i]/255-.35)/.45))*Math.min(1,Math.min(x,w-1-x)/edge);
+        d[i]=a*255;seen+=a;
+      }
+      ox.putImageData(im,0,0);out.seen=seen/(w*h);return out;
+    }catch(e){console.warn(e);cutState='failed';return null}
+  });
+  cutQueue=job.catch(()=>{});return job;
+}
+// a stored photo is one JPEG: the picture on top, its cutout shape underneath
+function pack(shot){
+  if(!shot.cut)return shot.raw.toDataURL('image/jpeg',.85);
+  const w=800,h=600,c=newCanvas(w,h*2),x=px(c);x.drawImage(shot.raw,0,0);
+  const im=px(shot.cut).getImageData(0,0,w,h),d=im.data;
+  for(let i=0;i<d.length;i+=4){d[i]=d[i+1]=d[i+2]=d[i+3];d[i+3]=255}
+  x.putImageData(im,0,h);return c.toDataURL('image/jpeg',.82);
+}
+function unpack(im){
+  const w=800,h=600,raw=newCanvas(w,h),x=px(raw);
+  if(im.naturalHeight<=im.naturalWidth){x.drawImage(im,0,0,w,h);return{raw,cut:null,x:0,y:0,z:1}}
+  const all=newCanvas(w,h*2),ax=px(all);ax.drawImage(im,0,0,w,h*2);x.drawImage(all,0,0);
+  const p=ax.getImageData(0,0,w,h),m=ax.getImageData(0,h,w,h).data;
+  for(let i=0;i<m.length;i+=4)p.data[i+3]=m[i]<8?0:m[i];
+  const cut=newCanvas(w,h);px(cut).putImageData(p,0,0);return{raw,cut,x:0,y:0,z:1};
+}
+
+const lim=(v,a,b,d)=>typeof v==='number'&&isFinite(v)?Math.max(a,Math.min(b,v)):d;
+const place=(shot,q)=>{shot.x=lim(q.x,-1,1,0);shot.y=lim(q.y,-1,1,0);shot.z=lim(q.z,.4,2.5,1);return shot};
+
+/* ---------- putting both people in one picture ---------- */
+function doodle(x,k,X,Y,z,a,fill='#ffd982',line='#47130f'){x.save();x.translate(X,Y);x.rotate(a);x.scale(z,z);x.translate(-50,-30);x.lineWidth=3;x.lineJoin=x.lineCap='round';x.strokeStyle=line;x.fillStyle=fill;const p=new Path2D(DOODLES[k][0]);x.fill(p);x.stroke(p);x.stroke(new Path2D(DOODLES[k][1]));x.restore()}
+const DROPS={pasta:'Pasta',cloth:'Tablecloth',sky:'Blue sky',pink:'Pink',basil:'Basil green',plain:'White'};
+function backdrop(x,k,w,h){
+  x.fillStyle={pasta:'#ffcf63',cloth:'#fffaf0',sky:'#9fd3ee',pink:'#f7b3bd',basil:'#4f9460',plain:'#f7f4ee'}[k];x.fillRect(0,0,w,h);
+  if(k==='cloth'){x.fillStyle='#c92a1e8c';const s=w/16;for(let i=0;i<16;i+=2)x.fillRect(i*s,0,s,h);for(let i=0;i<12;i+=2)x.fillRect(0,i*s,w,s)}
+  if(k==='pasta')for(let j=0;j<4;j++)for(let i=0;i<5;i++)doodle(x,['bow','penne','shell'][(i+j*2)%3],w*(i+(j%2?.55:.05))/4.4,h*(j+.35)/3.6,w/1000,(i*7+j*5)%6/3-1,'#ffe39c','#d99a2b');
+}
+function together(x,X,Y,w,h,a,b,o){
+  x.save();x.beginPath();x.rect(X,Y,w,h);x.clip();x.translate(X,Y);backdrop(x,o.drop,w,h);
+  const person=(p,side,name)=>{
+    const s=.88*(p?p.z:1),dx=(side==='a'?-1:1)*.19*w,L=w*(1-s)/2+dx+(p?p.x*w:0),T=h*(1-s)+(p?p.y*h:0);
+    if(p&&p.cut)return x.drawImage(p.cut,L,T,w*s,h*s);
+    if(p){ // no cutout: fill that person's half
+      const v=p.raw;return x.drawImage(v,v.width/4,0,v.width/2,v.height,side==='a'?0:w/2,0,w/2,h);
+    }
+    const cx=w/2+dx;x.fillStyle='#47130f2e';x.beginPath();x.ellipse(cx,h*.46,w*.1,h*.17,0,0,7);x.fill();
+    x.beginPath();x.ellipse(cx,h*1.03,w*.2,h*.36,0,0,7);x.fill();
+    x.fillStyle='#47130f';x.textAlign='center';x.font=`700 ${w*.045}px Figtree,sans-serif`;x.fillText(name,cx,h*.9,w*.32);
+  };
+  const order=[['a',a,o.na],['b',b,o.nb]];if(o.front==='a')order.reverse();
+  order.sort((p,q)=>!!(p[1]&&p[1].cut)-!!(q[1]&&q[1].cut));
+  for(const[k,p,n]of order)person(p,k,n);
+  x.restore();filter(x,X,Y,w,h,o.look);
+}
+
 /* ---------- booth ---------- */
-function booth(cfg,me){
+function booth(room){
+  let cfg={a:'',b:'',t:''};const code=room.code,me=room.side==='a';
+  $('code').textContent=code;
   $('app').hidden=false;
   const mine=me?'a':'b', their=me?'b':'a', friend=me?cfg.b:cfg.a;
   const shots={a:[],b:[]}; // canvases or images
-  let state='',look='rio',stream=null,video=document.createElement('video'),busy=false,blob=null,timer=0,drawNo=0;
+  let state='',look='rio',drop='pasta',edit=-1,who=mine,front='b',cur=0,liveNo=0,stream=null,video=document.createElement('video'),busy=false,blob=null,timer=0,drawNo=0;
   video.muted=true;video.playsInline=true;video.setAttribute('playsinline','');
   const say=t=>$('msg').textContent=t;
   const cover=(ctx,src,sw,sh,x,y,w,h)=>{const s=Math.max(w/sw,h/sh),cw=w/s,ch=h/s;ctx.drawImage(src,(sw-cw)/2,(sh-ch)/2,cw,ch,x,y,w,h)};
   const load=src=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(Error("One of the photos couldn't be opened."));i.src=src});
 
+  const opts=()=>({look,drop,front,na:cfg.a,nb:cfg.b});
+  /* moving and zooming */
+  function paint(){
+    if(edit<0)return;
+    const v=$('view');if(v.width!==800){v.width=800;v.height=600}
+    together(vx,0,0,800,600,shots.a[edit],shots.b[edit],opts());
+    const p=shots[who][edit];if(p)$('zoom').value=p.z*100;
+  }
+  function setEdit(i){
+    edit=i;const on=i>=0;
+    $('edit').hidden=!on;$('stage').classList.toggle('editing',on);$('stage').classList.toggle('open',on||!!stream);
+    $('on').hidden=state!=='shoot'||!!stream||on;
+    if(!on){$('view').width=480;$('view').height=360}
+    [...$('pick').children].forEach((b,n)=>b.setAttribute('aria-pressed',n===i));
+    [...$('who').children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===who));
+    controls();paint();
+  }
+  let raf=0;
+  function move(q){
+    const p=edit>=0&&!busy&&shots[who][edit];if(!p)return;
+    place(p,{x:p.x,y:p.y,z:p.z,...q});cancelAnimationFrame(raf);raf=requestAnimationFrame(paint);
+  }
+  const cur1=()=>shots[who][edit],pts=new Map();
+  $('view').onpointerdown=e=>{if(edit<0)return;$('view').setPointerCapture(e.pointerId);pts.set(e.pointerId,[e.clientX,e.clientY])};
+  $('view').onpointermove=e=>{
+    if(!pts.has(e.pointerId)||edit<0||!cur1())return;
+    const box=$('view').getBoundingClientRect(),mid=()=>{const v=[...pts.values()];return[v.reduce((t,p)=>t+p[0],0)/v.length,v.reduce((t,p)=>t+p[1],0)/v.length]},
+      far=()=>{const v=[...pts.values()];return v.length>1?Math.hypot(v[0][0]-v[1][0],v[0][1]-v[1][1]):0};
+    const m=mid(),f=far();pts.set(e.pointerId,[e.clientX,e.clientY]);const n=mid(),g=far(),p=cur1();
+    move({x:p.x+(n[0]-m[0])/box.width,y:p.y+(n[1]-m[1])/box.height,z:f&&g?p.z*g/f:p.z});
+  };
+  $('view').onpointerup=$('view').onpointercancel=e=>{if(pts.delete(e.pointerId)&&!pts.size&&edit>=0)draw()};
+  $('view').addEventListener('wheel',e=>{if(edit<0||!cur1())return;e.preventDefault();move({z:cur1().z*Math.exp(-e.deltaY/600)});clearTimeout(wheelT);wheelT=setTimeout(draw,250)},{passive:false});
+  let wheelT=0;
+  $('view').tabIndex=0;
+  $('view').onkeydown=e=>{
+    const p=edit>=0&&cur1(),k={ArrowLeft:{x:-.02},ArrowRight:{x:.02},ArrowUp:{y:-.02},ArrowDown:{y:.02},'+':{z:.05},'=':{z:.05},'-':{z:-.05}}[e.key];
+    if(!p||!k)return;e.preventDefault();const[n]=Object.keys(k);move({[n]:p[n]+k[n]});clearTimeout(wheelT);wheelT=setTimeout(draw,250);
+  };
+  $('zoom').oninput=()=>move({z:$('zoom').value/100});$('zoom').onchange=()=>draw();
+  $('undo').onclick=()=>{move({x:0,y:0,z:1});draw()};
+  $('all4').onclick=()=>{const p=cur1();if(!p)return;for(const q of shots[who])place(q,p);draw();say('All 4 photos now use this spot.')};
+  for(let i=0;i<4;i++){const b=document.createElement('button');b.textContent='Photo '+(i+1);b.onclick=()=>{if(!busy)setEdit(i)};$('pick').append(b)}
+
   async function draw(){
+    paint();
     const no=++drawNo;blob=null;$('save').disabled=true;
     try{await Promise.race([Promise.all([document.fonts.load('80px Shrikhand'),document.fonts.load('600 36px Figtree')]),sleep(2500)])}catch{}
     if(no!==drawNo)return;
-    const c=$('strip'),x=c.getContext('2d',{willReadFrequently:true}),W=1392,P=48,w=640,h=480,G=16;
+    const c=$('strip'),x=c.getContext('2d',{willReadFrequently:true}),W=896,P=48,w=800,h=600,G=16;
     x.fillStyle='#fffaf0';x.fillRect(0,0,W,c.height);
-    ['a','b'].forEach((s,col)=>{for(let i=0;i<4;i++){
-      const X=P+col*(w+G),Y=P+i*(h+G),im=shots[s][i];
-      if(im){cover(x,im,im.naturalWidth||im.width,im.naturalHeight||im.height,X,Y,w,h);filter(x,X,Y,w,h,look)}
-      else{x.fillStyle=(i+col)%2?'#f6b8c8':'#ffdc7c';x.fillRect(X,Y,w,h);
-        x.fillStyle='#3b1230';x.textAlign='center';x.font='600 44px Figtree,sans-serif';x.fillText(s==='a'?cfg.a:cfg.b,X+w/2,Y+h/2+14,w-60)}
-    }});
-    x.textAlign='center';x.fillStyle='#c81e5b';x.font='80px Shrikhand,Georgia,serif';x.fillText(cfg.t||'',W/2,2130,W-2*P);
-    x.fillStyle='#3b1230';x.font='600 36px Figtree,sans-serif';
-    x.fillText(`${cfg.a} & ${cfg.b}  ·  ${new Date().toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'})}`,W/2,2200,W-2*P);
+    x.fillStyle='#c92a1e8c';for(let i=0;i<W;i+=48)x.fillRect(i,0,24,c.height);for(let i=0;i<c.height;i+=48)x.fillRect(0,i,W,24);
+    x.fillStyle='#fffaf0';x.fillRect(P-16,P-16,W-2*P+32,c.height-2*P+32);
+    for(let i=0;i<4;i++)together(x,P,P+i*(h+G),w,h,shots.a[i],shots.b[i],opts());
+    x.textAlign='center';x.fillStyle='#c92a1e';x.font='72px Shrikhand,Georgia,serif';x.fillText(cfg.t||'',W/2,2592,500);
+    x.fillStyle='#47130f';x.font='600 30px Figtree,sans-serif';
+    x.fillText(`${cfg.a} & ${cfg.b}  ·  ${new Date().toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'})}`,W/2,2646,500);
+    doodle(x,'bow',118,2560,1.15,-.2);doodle(x,'penne',122,2635,.8,.15);doodle(x,'shell',W-118,2560,1.1,.2);doodle(x,'bow',W-122,2635,.75,-.1);
     if(state==='done')c.toBlob(b=>{if(no===drawNo){blob=b;$('save').disabled=!b}},'image/jpeg',.94);
   }
 
   function show(s){
     state=s;
-    const H={shoot:me?[`Your turn first, ${cfg.a}`,`Take your 4 photos. ${cfg.b} goes after you.`]:[cfg.t||`Hi ${cfg.b}!`,`${cfg.b}, ${cfg.a} left you half a photo strip. Take 4 photos to finish it.`],
-      wait:me?['Your half is locked in',`Send ${cfg.b} the link. The strip finishes itself once ${cfg.b} is done.`]:[`${cfg.a} isn't ready yet`,'Keep this page open or come back soon. It will be your turn next.'],
-      done:['Your strip is ready','Pick a filter, then download it.']}[s];
+    const H={shoot:me?[`Your turn first, ${cfg.a}`,`Stay in the middle of your camera. We'll put ${cfg.b} beside you after.`]:[cfg.t||`Hi ${cfg.b}!`,`${cfg.b}, ${cfg.a} saved you a spot. Pose beside them for 4 photos.`],
+      wait:me?['Your half is locked in',`Copy the invite and send it to ${cfg.b}. The strip finishes itself once ${cfg.b} is done.`]:[`${cfg.a} isn't ready yet`,'Keep this page open or come back soon. It will be your turn next.'],
+      done:['Your strip is ready','Move anyone you like, pick a look, then download it.']}[s];
     $('title').textContent=H[0];$('sub').textContent=H[1];
-    $('stage').hidden=s==='done'||(s==='wait'&&me);$('on').hidden=s!=='shoot'||!!stream;$('shoot').hidden=s!=='shoot';
-    $('share').hidden=!(me&&s==='wait');$('save').hidden=s!=='done';$('reset').hidden=!(s==='done'||(s==='wait'&&me));
+    $('stage').hidden=s==='wait'&&me;$('shoot').hidden=s!=='shoot';
+    $('swap').hidden=!(s==='wait'&&!me);$('share').className=me&&s==='wait'?'main':'';$('save').hidden=s!=='done';$('reset').hidden=!(s==='done'||(s==='wait'&&me));
     if(s!=='shoot')stopCam();
-    controls();draw();
+    who=mine;$('who').hidden=s!=='done';
+    $('who').replaceChildren(...(s==='done'?['a','b']:[]).map(k=>{const b=document.createElement('button');b.textContent='Move '+cfg[k];b.dataset.s=k;b.onclick=()=>{who=k;setEdit(edit)};return b}));
+    setEdit(s==='done'?0:-1);draw();
   }
   function controls(){
     const n=shots[mine].filter(Boolean).length,full=n===4;
-    $('snap').disabled=busy||!stream;$('snap').textContent=full?'Retake all 4':'Take 4 photos';
-    $('file').disabled=$('on').disabled=busy;$('ready').hidden=!full;$('ready').disabled=busy;
-    $('redo').hidden=!full||!stream;
-    for(const b of $('redo').children)b.disabled=busy;
+    $('snap').disabled=busy||(!stream&&!full)||cutState==='loading';$('snap').textContent=cutState==='loading'?'Getting the cutout ready...':full?(stream?'Retake all 4':'Use the camera instead'):'Take 4 photos';
+    $('file').disabled=busy||cutState==='loading';$('on').disabled=busy;$('ready').hidden=!full;$('ready').disabled=busy;
+    $('redo').hidden=state!=='shoot'||!stream;
+    for(const id of['redo','undo','all4','zoom'])$(id).disabled=busy;
+    $('ehint').textContent=edit>=0&&shots[who][edit]&&!shots[who][edit].cut?"This photo has no cutout, so it can't be moved.":'Drag to move. Pinch or use the slider to zoom.';
   }
   async function sync(){
     clearTimeout(timer);
     try{
-      const s=await rpc(cfg,'booth_state');
-      if(!s)throw Error("This photobooth doesn't exist any more. Ask for a new link.");
+      const s=await rpc(code,'pasta_state');
+      if(!s){store.set('pasta-room',null);store.set('pasta-note','That room is gone. Rooms close after 7 days without use.');return location.reload()}
+      if(!cfg.a){const m=s.meta||{},c=(v,d)=>String(v||d).slice(0,40);cfg={a:c(m.a,'Friend 1'),b:c(m.b,'Friend 2'),t:c(m.t,'pastastrip')};$('swap').textContent=`I'm ${cfg.a}, let me go first`}
       const next=s.a&&s.b?'done':s[mine]?'wait':(!me&&!s.a)?'wait':'shoot';
       // never pull someone out of an active shoot
       if(next!==state&&!(state==='shoot'&&(busy||shots[mine].length))){
-        const p=next==='wait'&&!me?{}:await rpc(cfg,'booth_photos')||{};
-        for(const k of['a','b'])shots[k]=await Promise.all((Array.isArray(p[k])?p[k]:[]).filter(isPhoto).slice(0,4).map(load));
+        const p=next==='wait'&&!me?{}:await rpc(code,'pasta_photos')||{};
+        for(const k of['a','b'])shots[k]=await Promise.all((Array.isArray(p[k])?p[k]:[]).filter(q=>q&&isPhoto(q.p)).slice(0,4).map(async q=>place(unpack(await load(q.p)),q)));
         say('');show(next);
       }
     }catch(e){say(e.message);if(!state){$('title').textContent='Hang on';$('sub').textContent='';$('on').hidden=true;$('shoot').hidden=true}}
@@ -298,11 +551,11 @@ function booth(cfg,me){
   document.addEventListener('visibilitychange',()=>{
     if(document.hidden)return;
     if(state!=='shoot')sync();
-    else if(stream){if(stream.getVideoTracks()[0].readyState==='ended'){stopCam();$('on').hidden=false;controls()}else video.play().catch(()=>{})}
+    else if(stream){if(stream.getVideoTracks()[0].readyState==='ended'){stopCam();setEdit(edit)}else video.play().catch(()=>{})}
   });
 
   /* camera */
-  function stopCam(){stream?.getTracks().forEach(t=>t.stop());stream=null;video.srcObject=null;$('stage').classList.remove('open')}
+  function stopCam(){stream?.getTracks().forEach(t=>t.stop());stream=null;video.srcObject=null;if(edit<0)$('stage').classList.remove('open')}
   $('on').onclick=async()=>{
     say('');
     if(!navigator.mediaDevices?.getUserMedia)return say("The camera doesn't work in this browser. Open the link in Safari or Chrome, or choose photos instead.");
@@ -310,7 +563,7 @@ function booth(cfg,me){
     try{
       stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:'user',width:{ideal:1280},height:{ideal:960}}});
       video.srcObject=stream;await video.play();
-      $('on').hidden=true;$('stage').classList.add('open');requestAnimationFrame(live);
+      $('on').hidden=true;$('stage').classList.add('open');live(++liveNo);
     }catch(e){
       stopCam();
       say(e.name==='NotAllowedError'?'The camera is blocked. Allow it in your browser settings, open the link in Safari or Chrome, or choose photos instead.':"The camera didn't start. Close other apps using it, or choose photos instead.");
@@ -319,51 +572,67 @@ function booth(cfg,me){
   };
   const vx=$('view').getContext('2d',{willReadFrequently:true});
   function grab(ctx,w,h){ctx.save();ctx.translate(w,0);ctx.scale(-1,1);cover(ctx,video,video.videoWidth,video.videoHeight,0,0,w,h);ctx.restore()}
-  function live(){
-    if(!stream)return;
-    if(video.videoWidth){grab(vx,480,360);filter(vx,0,0,480,360,look)}
-    requestAnimationFrame(live);
+  async function live(no){
+    // shows the finished picture live: the friend's cutout plus you, on the backdrop
+    while(stream&&no===liveNo){
+      if(video.videoWidth&&!document.hidden&&edit<0){
+        const raw=newCanvas(480,360);grab(raw.getContext('2d'),480,360);
+        const cut=await cutOut(raw);if(!stream||no!==liveNo)return;
+        const p={raw,cut,x:0,y:0,z:1};if(edit>=0)continue;
+        if(cutState==='loading'){vx.drawImage(raw,0,0);filter(vx,0,0,480,360,look)}
+        else together(vx,0,0,480,360,me?p:shots.a[cur],me?shots.b[cur]:p,opts());
+      }
+      await new Promise(requestAnimationFrame);
+    }
   }
+  async function take(raw){const cut=await cutOut(raw);return{raw,x:0,y:0,z:1,cut:cut&&cut.seen>.03?cut:null,missed:!!cut&&cut.seen<=.03}}
   async function shoot(list){
     if(busy||!stream)return;
-    busy=true;say('');controls();
+    busy=true;say('');setEdit(-1);
     if(list.length===4)shots[mine]=[];
+    let missed=[];
     try{for(const i of list){
+      cur=i;
       for(const n of[3,2,1]){$('count').textContent=n;await sleep(900)}
       $('count').textContent='';
       if(!stream||stream.getVideoTracks()[0].readyState==='ended'||!video.videoWidth)throw Error('The camera stopped. Turn it on and try again.');
-      const c=document.createElement('canvas');c.width=800;c.height=600;grab(c.getContext('2d'),800,600);shots[mine][i]=c;
+      const c=newCanvas(800,600);grab(c.getContext('2d'),800,600);
       $('flash').animate([{opacity:.9},{opacity:0}],350);
+      shots[mine][i]=await take(c);if(shots[mine][i].missed)missed.push(i+1);
       draw();await sleep(700);
-    }say("Looking good! Retake any you don't like, then press I'm ready.")}
-    catch(e){stopCam();$('on').hidden=false;say(e.message)}
-    $('count').textContent='';busy=false;controls();
+    }say(missed.length?`We couldn't find you in photo ${missed.join(', ')}. Try more light, then retake.`:"Looking good! Move yourself around in each photo, then press I'm ready.")}
+    catch(e){stopCam();say(e.message)}
+    $('count').textContent='';busy=false;
+    setEdit(shots[mine].filter(Boolean).length===4?(list.length===1?list[0]:0):-1);
   }
-  $('snap').onclick=()=>shoot([0,1,2,3]);
-  for(let i=0;i<4;i++){const b=document.createElement('button');b.textContent='Retake '+(i+1);b.onclick=()=>shoot([i]);$('redo').append(b)}
+  $('snap').onclick=()=>{if(stream)shoot([0,1,2,3]);else{shots[mine]=[];setEdit(-1);draw()}};
+  $('redo').onclick=()=>shoot([edit]);
   $('file').onchange=async()=>{
     const f=[...$('file').files];$('file').value='';if(!f.length)return;
     if(f.length!==4)return say('Choose exactly 4 photos.');
     busy=true;controls();
     try{
       const out=[];
-      for(const x of f){const u=URL.createObjectURL(x);try{const im=await load(u),c=document.createElement('canvas');c.width=800;c.height=600;cover(c.getContext('2d'),im,im.naturalWidth,im.naturalHeight,0,0,800,600);out.push(c)}finally{URL.revokeObjectURL(u)}}
-      shots[mine]=out;say("Press I'm ready when you're happy.");draw();
+      for(const x of f){const u=URL.createObjectURL(x);try{const im=await load(u),c=newCanvas(800,600);cover(c.getContext('2d'),im,im.naturalWidth,im.naturalHeight,0,0,800,600);out.push(await take(c))}finally{URL.revokeObjectURL(u)}}
+      shots[mine]=out;busy=false;setEdit(0);say("Move yourself around in each photo, then press I'm ready.");draw();
     }catch(e){say(e.message)}
     busy=false;controls();
   };
   $('ready').onclick=async()=>{
     busy=true;controls();say('Saving your photos...');
     try{
-      if(!await rpc(cfg,'booth_save',{p_side:mine,p_photos:shots[mine].map(c=>c.toDataURL('image/jpeg',.86))}))throw Error("Couldn't find this photobooth.");
+      if(!await rpc(code,'pasta_save',{p_side:mine,p_photos:shots[mine].map(q=>({p:pack(q),x:q.x,y:q.y,z:q.z}))}))throw Error("Couldn't find this photobooth.");
       busy=false;shots[mine]=[];await sync();
     }catch(e){busy=false;controls();say(e.message)}
   };
 
   /* finish */
-  const herLink=base+'#'+enc(cfg);
-  $('share').textContent=`Copy the link for ${cfg.b}`;
-  $('share').onclick=async()=>{if(!await copy(herLink,$('share')))say(herLink)};
+  $('share').onclick=async()=>{
+    const t=`Take a pastastrip with me! Open ${location.href.split('#')[0]} in Safari or Chrome, press "Enter your photobooth room" and type this code: ${code}`;
+    if(!await copy(t,$('share')))say(t);
+  };
+  $('leave').onclick=()=>{if(shots[mine].length&&state==='shoot'&&!confirm("Leave? The photos you haven't locked in will be lost."))return;stopCam();store.set('pasta-room',null);location.reload()};
+  $('swap').onclick=()=>{store.set('pasta-room',{code,side:'a'});location.reload()};
   $('save').onclick=async()=>{
     if(!blob)return;
     const file=new File([blob],'pastastrip.jpg',{type:'image/jpeg'});
@@ -372,28 +641,33 @@ function booth(cfg,me){
       say('Choose "Save Image" to put it in your photos.');
       try{await navigator.share({files:[file]});return}catch(e){if(e.name==='AbortError')return}
     }
-    const a=document.createElement('a'),u=URL.createObjectURL(blob);a.href=u;a.download=file.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000);
+    saveFile(blob,file.name);
   };
   $('reset').onclick=async()=>{
     if(!confirm(`Delete both sets of photos? Download the strip first if you want to keep it.`))return;
     $('reset').disabled=true;
-    try{await rpc(cfg,'booth_reset');shots.a=[];shots.b=[];await sync()}catch(e){say(e.message)}
+    try{await rpc(code,'pasta_reset');shots.a=[];shots.b=[];await sync()}catch(e){say(e.message)}
     $('reset').disabled=false;
   };
+  for(const[k,n]of Object.entries(DROPS)){
+    const b=document.createElement('button');b.textContent=n;b.setAttribute('aria-pressed',k===drop);
+    b.onclick=()=>{drop=k;for(const o of $('drops').children)o.setAttribute('aria-pressed',o===b);draw()};$('drops').append(b);
+  }
+  $('front').onclick=()=>{front=front==='a'?'b':'a';draw()};
   for(const[k,n]of Object.entries(FILTERS)){
     const b=document.createElement('button');b.textContent=n;b.setAttribute('aria-pressed',k===look);
     b.onclick=()=>{look=k;for(const o of $('filters').children)o.setAttribute('aria-pressed',o===b);draw()};$('filters').append(b);
   }
   addEventListener('pagehide',stopCam);
+  loadCutter().then(()=>{controls();if(state==='shoot'&&cutState==='failed')say("The cutout couldn't load, so you'll each get half of the picture instead. Refresh to try again.")});
   $('title').textContent='Opening pastastrip...';$('on').hidden=true;$('shoot').hidden=true;
   sync();
 }
 
-const hash=location.hash.slice(1),isMe=hash.startsWith('me.');
-let cfg=null;
-if(hash)try{cfg=dec(isMe?hash.slice(3):hash);if(!/^[a-z0-9]{20}$/.test(cfg.p)||!cfg.k||!cfg.c)cfg=null}catch{}
-if(cfg)booth(cfg,isMe);
-else{setup();if(hash)$('smsg').textContent='That link looks incomplete. Ask for it again.'}
+const room=store.get('pasta-room');
+if(!CFG?.url||!CFG?.key)setup();
+else if(room?.code)booth(room);
+else home();
 }
 </script>
 </body>
