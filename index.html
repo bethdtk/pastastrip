@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>pastastrip</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700&family=Shrikhand&display=swap">
+<style>
+:root{--butter:#ffdc7c;--ink:#3b1230;--pink:#c81e5b;--deep:#8f1144;--paper:#fffaf0}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--butter);color:var(--ink);font:17px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+main{max-width:1080px;margin:auto;padding:28px 16px 56px}
+h1{font:400 clamp(34px,7vw,52px)/1.08 Shrikhand,Georgia,serif;margin:0 0 8px;overflow-wrap:anywhere}
+h2{font-size:20px;margin:0 0 6px}
+p{margin:0 0 14px;max-width:60ch}
+button,.btn{font:700 17px/1.2 Figtree,system-ui,sans-serif;min-height:48px;padding:12px 20px;border-radius:999px;border:2px solid var(--ink);background:var(--paper);color:var(--ink);cursor:pointer}
+.main{background:var(--pink);color:#fff;border-color:var(--pink)}
+button:disabled{opacity:.5;cursor:default}
+button:focus-visible,input:focus-visible,textarea:focus-visible,.btn:focus-within{outline:3px solid var(--ink);outline-offset:3px}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+.chips button{min-height:44px;padding:8px 16px;font-size:16px}
+.chips [aria-pressed=true]{background:var(--ink);color:#fff}
+#msg{min-height:1.5em;font-weight:600}
+.grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:32px;align-items:start;margin-top:20px}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}}
+#stage{position:relative;aspect-ratio:4/3;background:#25091d;border:12px solid var(--ink);border-radius:20px;overflow:hidden}
+#view{width:100%;height:100%;display:block;object-fit:cover}
+.curtain{position:absolute;inset:0 50% 0 0;background:repeating-linear-gradient(90deg,var(--deep) 0 12px,var(--pink) 20px 32px,var(--deep) 44px);transition:transform .8s ease}
+.curtain+.curtain{inset:0 0 0 50%}
+.open .curtain{transform:translateX(-101%)}
+.open .curtain+.curtain{transform:translateX(101%)}
+#on{position:absolute;inset:0;margin:auto;width:max-content;height:max-content;max-width:90%}
+#count{position:absolute;inset:0;display:grid;place-items:center;font:400 130px/1 Shrikhand,serif;color:#fff;text-shadow:0 3px 18px #000a;pointer-events:none}
+#flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+#strip{width:100%;max-width:420px;display:block;margin:auto;box-shadow:0 10px 28px #3b123040}
+#file{position:absolute;opacity:0;width:1px;height:1px}
+#setup{max-width:680px}
+#setup section{background:var(--paper);border-radius:16px;padding:20px;margin:16px 0}
+label{display:block;font-weight:600;margin:12px 0}
+input[type=text],textarea{display:block;width:100%;margin-top:4px;padding:12px;font:16px/1.4 Figtree,system-ui,sans-serif;border:2px solid var(--ink);border-radius:10px;background:#fff;color:var(--ink)}
+textarea{height:130px;font:13px/1.4 ui-monospace,monospace}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<main>
+
+<div id="setup" hidden>
+  <h1>Set up pastastrip</h1>
+  <p>Only you see this part, and you only do it once.</p>
+  <section>
+    <h2>1. Make the photo storage</h2>
+    <p>In Supabase, open your project's SQL Editor, paste this in and press Run.</p>
+    <textarea id="sql" readonly aria-label="Setup code for Supabase"></textarea>
+    <div class="row"><button id="copysql">Copy the setup code</button></div>
+  </section>
+  <section>
+    <h2>2. Connect it</h2>
+    <label>Project URL<input type="text" id="url" placeholder="https://abcdefghijklmnopqrst.supabase.co" autocapitalize="off" spellcheck="false"></label>
+    <label>Publishable key (never the secret key)<input type="text" id="key" placeholder="sb_publishable_..." autocapitalize="off" spellcheck="false"></label>
+  </section>
+  <section>
+    <h2>3. Make it yours</h2>
+    <label>Your name<input type="text" id="n1" maxlength="24"></label>
+    <label>Your friend's name<input type="text" id="n2" maxlength="24"></label>
+    <label>Words on the strip<input type="text" id="cap" maxlength="40" value="Happy birthday!"></label>
+    <div class="row"><button class="main" id="make">Connect and open my booth</button></div>
+  </section>
+  <p id="smsg" role="status"></p>
+</div>
+
+<div id="app" hidden>
+  <h1 id="title"></h1>
+  <p id="sub"></p>
+  <div class="grid">
+    <div>
+      <div id="stage">
+        <canvas id="view" width="480" height="360" aria-label="Camera preview"></canvas>
+        <div class="curtain"></div><div class="curtain"></div>
+        <button class="main" id="on">Turn on the camera</button>
+        <div id="count" aria-live="assertive"></div><div id="flash"></div>
+      </div>
+      <div id="shoot">
+        <div class="row">
+          <button class="main" id="snap" disabled>Take 4 photos</button>
+          <label class="btn" style="margin:0" for="file">Choose photos instead</label>
+          <input type="file" id="file" accept="image/*" multiple>
+        </div>
+        <div class="row chips" id="redo" hidden></div>
+        <div class="row"><button class="main" id="ready" hidden>I'm ready</button></div>
+      </div>
+      <div class="row"><button class="main" id="share" hidden>Copy the link for your friend</button>
+        <button class="main" id="save" hidden>Download photo</button></div>
+      <p id="msg" role="status"></p>
+      <h2>Filter</h2>
+      <div class="row chips" id="filters"></div>
+      <div class="row"><button id="reset" hidden>Reset and start again</button></div>
+    </div>
+    <canvas id="strip" width="1392" height="2256" role="img" aria-label="Your photo strip"></canvas>
+  </div>
+</div>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id), sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+const enc=o=>btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const dec=s=>JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))));
+const base=location.href.split('#')[0];
+addEventListener('hashchange',()=>location.reload());
+
+const isPhoto=s=>typeof s==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(s);
+async function rpc(c,name,args={}){
+  let r;
+  try{r=await fetch(`https://${c.p}.supabase.co/rest/v1/rpc/${name}`,{method:'POST',headers:{apikey:c.k,'Content-Type':'application/json'},body:JSON.stringify({p_code:c.c,...args})})}
+  catch{throw Error("Can't reach the photo storage. Check your internet, or the Supabase project may be paused.")}
+  if(!r.ok){
+    if(r.status===401)throw Error("The storage didn't accept the publishable key.");
+    if(r.status===404)throw Error("The storage isn't set up yet. Run the setup code in Supabase first.");
+    throw Error('The photo storage had a problem ('+r.status+'). Try again.');
+  }
+  const t=await r.text();return t?JSON.parse(t):null;
+}
+
+/* ---------- setup ---------- */
+const sqlFor=code=>`create table if not exists public.booth_rooms (
+  code text primary key,
+  photos_a jsonb,
+  photos_b jsonb
+);
+alter table public.booth_rooms enable row level security;
+revoke all on public.booth_rooms from public, anon, authenticated;
+
+create or replace function public.booth_state(p_code text) returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object('a', photos_a is not null, 'b', photos_b is not null)
+  from public.booth_rooms where code = p_code;
+$$;
+
+create or replace function public.booth_photos(p_code text) returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object('a', photos_a, 'b', photos_b)
+  from public.booth_rooms where code = p_code;
+$$;
+
+create or replace function public.booth_save(p_code text, p_side text, p_photos jsonb) returns boolean
+language plpgsql security definer set search_path = '' as $$
+begin
+  if p_side is null or p_side not in ('a','b') or p_photos is null
+     or jsonb_typeof(p_photos) <> 'array' or length(p_photos::text) > 4000000 then
+    raise exception 'bad photos';
+  end if;
+  if p_side = 'a' then
+    update public.booth_rooms set photos_a = p_photos where code = p_code;
+  else
+    update public.booth_rooms set photos_b = p_photos where code = p_code;
+  end if;
+  return found;
+end;
+$$;
+
+create or replace function public.booth_reset(p_code text) returns boolean
+language plpgsql security definer set search_path = '' as $$
+begin
+  update public.booth_rooms set photos_a = null, photos_b = null where code = p_code;
+  return found;
+end;
+$$;
+
+revoke all on function public.booth_state(text), public.booth_photos(text),
+  public.booth_save(text,text,jsonb), public.booth_reset(text) from public;
+grant execute on function public.booth_state(text), public.booth_photos(text),
+  public.booth_save(text,text,jsonb), public.booth_reset(text) to anon;
+
+insert into public.booth_rooms (code) values ('${code}') on conflict do nothing;
+notify pgrst, 'reload schema';`;
+
+async function copy(text,btn){
+  const old=btn.dataset.t||(btn.dataset.t=btn.textContent);
+  try{await navigator.clipboard.writeText(text);btn.textContent='Copied!'}catch{btn.textContent="Couldn't copy";return false}
+  setTimeout(()=>btn.textContent=old,1800);return true;
+}
+function setup(){
+  $('setup').hidden=false;
+  const s=store.get('booth-setup')||{};
+  s.code=s.code||[...crypto.getRandomValues(new Uint8Array(12))].map(b=>b.toString(16).padStart(2,'0')).join('');
+  store.set('booth-setup',s);
+  $('sql').value=sqlFor(s.code);
+  $('copysql').onclick=async()=>{if(!await copy($('sql').value,$('copysql')))$('sql').select()};
+  for(const id of['url','key','n1','n2','cap']){
+    if(s[id]!=null)$(id).value=s[id];
+    $(id).oninput=()=>{s[id]=$(id).value;store.set('booth-setup',s)};
+  }
+  $('make').onclick=async()=>{
+    const say=t=>$('smsg').textContent=t, p=($('url').value.match(/([a-z0-9]{20})\.supabase\.co/)||[])[1], k=$('key').value.trim();
+    if(!p)return say("That project URL doesn't look right. It ends in .supabase.co.");
+    let role='';try{role=dec(k.split('.')[1]).role}catch{}
+    if(k.startsWith('sb_secret_')||role==='service_role'){$('key').value='';s.key='';store.set('booth-setup',s);return say("That's the secret key, so I cleared it. Use the publishable one.")}
+    if(!k.startsWith('sb_publishable_')&&role!=='anon')return say("That key doesn't look right. It starts with sb_publishable_.");
+    const c={p,k,c:s.code,a:$('n1').value.trim()||'Me',b:$('n2').value.trim()||'You',t:$('cap').value.trim()};
+    say('Checking the connection...');$('make').disabled=true;
+    try{
+      if(!await rpc(c,'booth_state'))throw Error('Connected, but the room is missing. Copy the setup code again and run it.');
+      location.hash='me.'+enc(c);
+    }catch(e){say(e.message);$('make').disabled=false}
+  };
+}
+
+/* ---------- filters ---------- */
+const FILTERS={rio:'Rio de Janeiro style',bw:'Black and white',soft:'Soft warm',none:'No filter'};
+function filter(ctx,x0,y0,w,h,name){
+  if(name==='none')return;
+  const im=ctx.getImageData(x0,y0,w,h),d=im.data;
+  for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i+=4){
+    let r=d[i],g=d[i+1],b=d[i+2];const l=(r*.3+g*.59+b*.11)/255;
+    if(name==='bw'){const v=(l+(l-.5)*.18)*255+4;r=g=b=v}
+    else if(name==='soft'){r=r*.92+24;g=g*.9+18;b=b*.82+20}
+    else{
+      // shadows go purple, midtones pink, highlights warm yellow
+      let tr,tg,tb;
+      if(l<.5){const m=l*2;tr=92+150*m;tg=38+82*m;tb=128+14*m}else{const m=l*2-1;tr=242+13*m;tg=120+112*m;tb=142+22*m}
+      const k=.3,s=1.12,L=l*255,q=(x/w+y/h)/2;
+      r=(L+(r-L)*s)*(1-k)+tr*k;g=(L+(g-L)*s)*(1-k)+tg*k;b=(L+(b-L)*s)*(1-k)+tb*k;
+      // light leak: yellow top left, magenta bottom right
+      r+=(255-r)*.10;g+=(255-g)*.13*(1-q);b+=(255-b)*.14*q;
+    }
+    d[i]=r;d[i+1]=g;d[i+2]=b;
+  }
+  ctx.putImageData(im,x0,y0);
+}
+
+/* ---------- booth ---------- */
+function booth(cfg,me){
+  $('app').hidden=false;
+  const mine=me?'a':'b', their=me?'b':'a', friend=me?cfg.b:cfg.a;
+  const shots={a:[],b:[]}; // canvases or images
+  let state='',look='rio',stream=null,video=document.createElement('video'),busy=false,blob=null,timer=0,drawNo=0;
+  video.muted=true;video.playsInline=true;video.setAttribute('playsinline','');
+  const say=t=>$('msg').textContent=t;
+  const cover=(ctx,src,sw,sh,x,y,w,h)=>{const s=Math.max(w/sw,h/sh),cw=w/s,ch=h/s;ctx.drawImage(src,(sw-cw)/2,(sh-ch)/2,cw,ch,x,y,w,h)};
+  const load=src=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(Error("One of the photos couldn't be opened."));i.src=src});
+
+  async function draw(){
+    const no=++drawNo;blob=null;$('save').disabled=true;
+    try{await Promise.race([Promise.all([document.fonts.load('80px Shrikhand'),document.fonts.load('600 36px Figtree')]),sleep(2500)])}catch{}
+    if(no!==drawNo)return;
+    const c=$('strip'),x=c.getContext('2d',{willReadFrequently:true}),W=1392,P=48,w=640,h=480,G=16;
+    x.fillStyle='#fffaf0';x.fillRect(0,0,W,c.height);
+    ['a','b'].forEach((s,col)=>{for(let i=0;i<4;i++){
+      const X=P+col*(w+G),Y=P+i*(h+G),im=shots[s][i];
+      if(im){cover(x,im,im.naturalWidth||im.width,im.naturalHeight||im.height,X,Y,w,h);filter(x,X,Y,w,h,look)}
+      else{x.fillStyle=(i+col)%2?'#f6b8c8':'#ffdc7c';x.fillRect(X,Y,w,h);
+        x.fillStyle='#3b1230';x.textAlign='center';x.font='600 44px Figtree,sans-serif';x.fillText(s==='a'?cfg.a:cfg.b,X+w/2,Y+h/2+14,w-60)}
+    }});
+    x.textAlign='center';x.fillStyle='#c81e5b';x.font='80px Shrikhand,Georgia,serif';x.fillText(cfg.t||'',W/2,2130,W-2*P);
+    x.fillStyle='#3b1230';x.font='600 36px Figtree,sans-serif';
+    x.fillText(`${cfg.a} & ${cfg.b}  ·  ${new Date().toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'})}`,W/2,2200,W-2*P);
+    if(state==='done')c.toBlob(b=>{if(no===drawNo){blob=b;$('save').disabled=!b}},'image/jpeg',.94);
+  }
+
+  function show(s){
+    state=s;
+    const H={shoot:me?[`Your turn first, ${cfg.a}`,`Take your 4 photos. ${cfg.b} goes after you.`]:[cfg.t||`Hi ${cfg.b}!`,`${cfg.b}, ${cfg.a} left you half a photo strip. Take 4 photos to finish it.`],
+      wait:me?['Your half is locked in',`Send ${cfg.b} the link. The strip finishes itself once ${cfg.b} is done.`]:[`${cfg.a} isn't ready yet`,'Keep this page open or come back soon. It will be your turn next.'],
+      done:['Your strip is ready','Pick a filter, then download it.']}[s];
+    $('title').textContent=H[0];$('sub').textContent=H[1];
+    $('stage').hidden=s==='done'||(s==='wait'&&me);$('on').hidden=s!=='shoot'||!!stream;$('shoot').hidden=s!=='shoot';
+    $('share').hidden=!(me&&s==='wait');$('save').hidden=s!=='done';$('reset').hidden=!(s==='done'||(s==='wait'&&me));
+    if(s!=='shoot')stopCam();
+    controls();draw();
+  }
+  function controls(){
+    const n=shots[mine].filter(Boolean).length,full=n===4;
+    $('snap').disabled=busy||!stream;$('snap').textContent=full?'Retake all 4':'Take 4 photos';
+    $('file').disabled=$('on').disabled=busy;$('ready').hidden=!full;$('ready').disabled=busy;
+    $('redo').hidden=!full||!stream;
+    for(const b of $('redo').children)b.disabled=busy;
+  }
+  async function sync(){
+    clearTimeout(timer);
+    try{
+      const s=await rpc(cfg,'booth_state');
+      if(!s)throw Error("This photobooth doesn't exist any more. Ask for a new link.");
+      const next=s.a&&s.b?'done':s[mine]?'wait':(!me&&!s.a)?'wait':'shoot';
+      // never pull someone out of an active shoot
+      if(next!==state&&!(state==='shoot'&&(busy||shots[mine].length))){
+        const p=next==='wait'&&!me?{}:await rpc(cfg,'booth_photos')||{};
+        for(const k of['a','b'])shots[k]=await Promise.all((Array.isArray(p[k])?p[k]:[]).filter(isPhoto).slice(0,4).map(load));
+        say('');show(next);
+      }
+    }catch(e){say(e.message);if(!state){$('title').textContent='Hang on';$('sub').textContent='';$('on').hidden=true;$('shoot').hidden=true}}
+    if(state!=='shoot')timer=setTimeout(()=>document.hidden?0:sync(),state==='done'?30000:8000);
+  }
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden)return;
+    if(state!=='shoot')sync();
+    else if(stream){if(stream.getVideoTracks()[0].readyState==='ended'){stopCam();$('on').hidden=false;controls()}else video.play().catch(()=>{})}
+  });
+
+  /* camera */
+  function stopCam(){stream?.getTracks().forEach(t=>t.stop());stream=null;video.srcObject=null;$('stage').classList.remove('open')}
+  $('on').onclick=async()=>{
+    say('');
+    if(!navigator.mediaDevices?.getUserMedia)return say("The camera doesn't work in this browser. Open the link in Safari or Chrome, or choose photos instead.");
+    $('on').disabled=true;
+    try{
+      stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:'user',width:{ideal:1280},height:{ideal:960}}});
+      video.srcObject=stream;await video.play();
+      $('on').hidden=true;$('stage').classList.add('open');requestAnimationFrame(live);
+    }catch(e){
+      stopCam();
+      say(e.name==='NotAllowedError'?'The camera is blocked. Allow it in your browser settings, open the link in Safari or Chrome, or choose photos instead.':"The camera didn't start. Close other apps using it, or choose photos instead.");
+    }
+    $('on').disabled=false;controls();
+  };
+  const vx=$('view').getContext('2d',{willReadFrequently:true});
+  function grab(ctx,w,h){ctx.save();ctx.translate(w,0);ctx.scale(-1,1);cover(ctx,video,video.videoWidth,video.videoHeight,0,0,w,h);ctx.restore()}
+  function live(){
+    if(!stream)return;
+    if(video.videoWidth){grab(vx,480,360);filter(vx,0,0,480,360,look)}
+    requestAnimationFrame(live);
+  }
+  async function shoot(list){
+    if(busy||!stream)return;
+    busy=true;say('');controls();
+    if(list.length===4)shots[mine]=[];
+    try{for(const i of list){
+      for(const n of[3,2,1]){$('count').textContent=n;await sleep(900)}
+      $('count').textContent='';
+      if(!stream||stream.getVideoTracks()[0].readyState==='ended'||!video.videoWidth)throw Error('The camera stopped. Turn it on and try again.');
+      const c=document.createElement('canvas');c.width=800;c.height=600;grab(c.getContext('2d'),800,600);shots[mine][i]=c;
+      $('flash').animate([{opacity:.9},{opacity:0}],350);
+      draw();await sleep(700);
+    }say("Looking good! Retake any you don't like, then press I'm ready.")}
+    catch(e){stopCam();$('on').hidden=false;say(e.message)}
+    $('count').textContent='';busy=false;controls();
+  }
+  $('snap').onclick=()=>shoot([0,1,2,3]);
+  for(let i=0;i<4;i++){const b=document.createElement('button');b.textContent='Retake '+(i+1);b.onclick=()=>shoot([i]);$('redo').append(b)}
+  $('file').onchange=async()=>{
+    const f=[...$('file').files];$('file').value='';if(!f.length)return;
+    if(f.length!==4)return say('Choose exactly 4 photos.');
+    busy=true;controls();
+    try{
+      const out=[];
+      for(const x of f){const u=URL.createObjectURL(x);try{const im=await load(u),c=document.createElement('canvas');c.width=800;c.height=600;cover(c.getContext('2d'),im,im.naturalWidth,im.naturalHeight,0,0,800,600);out.push(c)}finally{URL.revokeObjectURL(u)}}
+      shots[mine]=out;say("Press I'm ready when you're happy.");draw();
+    }catch(e){say(e.message)}
+    busy=false;controls();
+  };
+  $('ready').onclick=async()=>{
+    busy=true;controls();say('Saving your photos...');
+    try{
+      if(!await rpc(cfg,'booth_save',{p_side:mine,p_photos:shots[mine].map(c=>c.toDataURL('image/jpeg',.86))}))throw Error("Couldn't find this photobooth.");
+      busy=false;shots[mine]=[];await sync();
+    }catch(e){busy=false;controls();say(e.message)}
+  };
+
+  /* finish */
+  const herLink=base+'#'+enc(cfg);
+  $('share').textContent=`Copy the link for ${cfg.b}`;
+  $('share').onclick=async()=>{if(!await copy(herLink,$('share')))say(herLink)};
+  $('save').onclick=async()=>{
+    if(!blob)return;
+    const file=new File([blob],'pastastrip.jpg',{type:'image/jpeg'});
+    const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+    if(ios&&navigator.canShare?.({files:[file]})){
+      say('Choose "Save Image" to put it in your photos.');
+      try{await navigator.share({files:[file]});return}catch(e){if(e.name==='AbortError')return}
+    }
+    const a=document.createElement('a'),u=URL.createObjectURL(blob);a.href=u;a.download=file.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000);
+  };
+  $('reset').onclick=async()=>{
+    if(!confirm(`Delete both sets of photos? Download the strip first if you want to keep it.`))return;
+    $('reset').disabled=true;
+    try{await rpc(cfg,'booth_reset');shots.a=[];shots.b=[];await sync()}catch(e){say(e.message)}
+    $('reset').disabled=false;
+  };
+  for(const[k,n]of Object.entries(FILTERS)){
+    const b=document.createElement('button');b.textContent=n;b.setAttribute('aria-pressed',k===look);
+    b.onclick=()=>{look=k;for(const o of $('filters').children)o.setAttribute('aria-pressed',o===b);draw()};$('filters').append(b);
+  }
+  addEventListener('pagehide',stopCam);
+  $('title').textContent='Opening pastastrip...';$('on').hidden=true;$('shoot').hidden=true;
+  sync();
+}
+
+const hash=location.hash.slice(1),isMe=hash.startsWith('me.');
+let cfg=null;
+if(hash)try{cfg=dec(isMe?hash.slice(3):hash);if(!/^[a-z0-9]{20}$/.test(cfg.p)||!cfg.k||!cfg.c)cfg=null}catch{}
+if(cfg)booth(cfg,isMe);
+else{setup();if(hash)$('smsg').textContent='That link looks incomplete. Ask for it again.'}
+}
+</script>
+</body>
+</html>
