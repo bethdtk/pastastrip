@@ -201,7 +201,7 @@ select{display:block;width:calc(100% - 8px);max-width:360px;min-height:48px;marg
       <p id="msg" role="status"></p>
       <h2>Layout</h2>
       <div class="row chips" id="lays"></div>
-      <div id="usebox" hidden><p style="margin:0">Which 2 photos go in it?</p><div class="row chips" id="use"></div></div>
+      <div id="usebox" hidden><p style="margin:0">Pick two photos. Tap again to unpick.</p><div class="row chips" id="use"></div></div>
       <h2>Backdrop and frame</h2>
       <div class="row chips" id="drops"></div>
       <div class="row chips"><button id="front">Swap who's in front</button></div>
@@ -806,6 +806,7 @@ function booth(room){
   const load=src=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(Error("One of the photos couldn't be opened."));i.src=src});
 
   const pics=loadPics();
+  const chosen=()=>[...uses].sort(),short=()=>LAYS[lay].use===2&&uses.length<2;
   const opts=i=>({look:looks[i],lens:lenses[i],n:i,drop,front,na:cfg.a,nb:cfg.b});
   const showLook=()=>{press('drops',drop);press('lays',lay);if(edit>=0){press('filters',looks[edit]);press('lenses',lenses[edit]);$('filterh').textContent='Filter for photo '+(edit+1)}$('filterbox').hidden=edit<0;$('usebox').hidden=LAYS[lay].use!==2;[...$('use').children].forEach((b,i)=>b.setAttribute('aria-pressed',uses.includes(i)));$('strip').style.maxWidth=LAYS[lay].max+'px';fitView()};
   // the big picture takes the shape of the photos in the chosen layout
@@ -923,14 +924,15 @@ function booth(room){
     if(c.width!==g.W||c.height!==g.H){c.width=g.W;c.height=g.H}
     const x=c.getContext('2d',{willReadFrequently:true});
     frame(x,drop,g,cfg.t||'',`${cfg.a} & ${cfg.b}`,new Date().toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'}));
-    g.cells.forEach((q,i)=>{const n=LAYS[lay].use===2?uses[i]:i;together(x,q.x,q.y,q.w,q.h,shots.a[n],shots.b[n],opts(n))});
+    g.cells.forEach((q,i)=>{const n=LAYS[lay].use===2?chosen()[i]:i;if(n===undefined){x.save();x.beginPath();x.rect(q.x,q.y,q.w,q.h);x.clip();x.translate(q.x,q.y);backdrop(x,drop,q.w,q.h);x.restore()}else together(x,q.x,q.y,q.w,q.h,shots.a[n],shots.b[n],opts(n))});
     trims(x,drop,g);
-    if(state==='done')c.toBlob(b=>{if(no===drawNo){blob=b;$('save').disabled=!b}},'image/jpeg',.94);
+    if(state==='done'&&short())say('Pick two photos for this layout, then you can download it.');else if($('msg2').textContent.startsWith('Pick two photos'))say('');
+    if(state==='done'&&!short())c.toBlob(b=>{if(no===drawNo){blob=b;$('save').disabled=!b}},'image/jpeg',.94);
   }
 
   /* video and GIF: the countdown clips, then the finished photo */
   const hasClip=()=>['a','b'].some(k=>shots[k].some(p=>p?.sheet));
-  function label(){for(const[k,n]of[['film','video'],['gif','GIF']]){$(k).hidden=state!=='done'||!hasClip();$(k).disabled=false;$(k).textContent=films[k]?'Save '+n:'Download '+n}}
+  function label(){for(const[k,n]of[['film','video'],['gif','GIF']]){$(k).hidden=state!=='done'||!hasClip();$(k).disabled=short();$(k).textContent=films[k]?'Save '+n:'Download '+n}}
   async function reel(size){
     const no=drawNo,strip=$('strip'),g=geo(lay,THEMES[drop]),k=size*({strip:.5,duo:.6,grid:.46,wide:.46})[lay],W=Math.round(g.W*k/2)*2,H=Math.round(g.H*k/2)*2,out=[];
     for(const q of[...shots.a,...shots.b])if(q?.sheet&&!q.clip)q.clip=await unpackClip(q.sheet);
@@ -938,7 +940,7 @@ function booth(room){
     for(let f=0;f<CLIP;f++){
       const c=newCanvas(W,H),x=c.getContext('2d');x.drawImage(strip,0,0,W,H);
       g.cells.forEach((q,i)=>{
-        const n=LAYS[lay].use===2?uses[i]:i,at=p=>p?.clip?{...p,cut:p.clip[Math.floor(f*p.clip.length/CLIP)]}:p,a=shots.a[n],b=shots.b[n];if(!a?.clip&&!b?.clip)return;
+        const n=LAYS[lay].use===2?chosen()[i]:i,at=p=>p?.clip?{...p,cut:p.clip[Math.floor(f*p.clip.length/CLIP)]}:p,a=shots.a[n],b=shots.b[n];if(!a?.clip&&!b?.clip)return;
         const t=newCanvas(Math.round(q.w*k),Math.round(q.h*k));together(px(t),0,0,t.width,t.height,at(a),at(b),opts(n));x.drawImage(t,q.x*k,q.y*k,q.w*k,q.h*k);
       });
       x.drawImage(top,0,0,W,H);out.push(c);await sleep(0);if(no!==drawNo)throw Error('You changed the strip, so tap again.');
@@ -1086,7 +1088,7 @@ function booth(room){
   $('ready').onclick=async()=>{
     busy=true;controls();say('Saving your photos...');
     try{
-      const data=clips=>shots[mine].map((q,i)=>({p:pack(q),x:q.x,y:q.y,z:q.z,r:q.r,t:(q.t||[]).filter(t=>t.s.trim()).map(({s,x,y,z,r,c,f})=>({s,x,y,z,r,c,f})),d:(q.d||[]).map(({k,c,w,p})=>({k,c,w,p})),...(clips&&q.sheet?{c:q.sheet}:{}),...(i?{}:{o:{v:2,drop,looks,lenses,front,lay,uses}})}));
+      const data=clips=>shots[mine].map((q,i)=>({p:pack(q),x:q.x,y:q.y,z:q.z,r:q.r,t:(q.t||[]).filter(t=>t.s.trim()).map(({s,x,y,z,r,c,f})=>({s,x,y,z,r,c,f})),d:(q.d||[]).map(({k,c,w,p})=>({k,c,w,p})),...(clips&&q.sheet?{c:q.sheet}:{}),...(i?{}:{o:{v:2,drop,looks,lenses,front,lay,uses:uses.length===2?uses:[0,1]}})}));
       const send=d=>rpc(code,'pasta_save',{p_side:mine,p_photos:d});let ok;
       // if the storage is too small for the clips, save the photos without them
       try{ok=await send(data(true))}catch(e){if(e.status!==400||!shots[mine].some(q=>q.sheet))throw e;ok=await send(data(false))}
@@ -1118,7 +1120,7 @@ function booth(room){
     $('reset').disabled=false;
   };
   for(const[k,{n}]of Object.entries(LAYS)){const b=document.createElement('button');b.textContent=n;b.dataset.k=k;b.onclick=()=>{lay=k;showLook();draw()};$('lays').append(b)}
-  for(let i=0;i<4;i++){const b=document.createElement('button');b.textContent=i+1;b.setAttribute('aria-label','Photo '+(i+1));b.onclick=()=>{if(!uses.includes(i))uses=[uses[1],i].sort();showLook();draw()};$('use').append(b)}
+  for(let i=0;i<4;i++){const b=document.createElement('button');b.textContent=i+1;b.setAttribute('aria-label','Photo '+(i+1));b.onclick=()=>{uses=uses.includes(i)?uses.filter(n=>n!==i):[...uses,i].slice(-2);showLook();draw()};$('use').append(b)}
   for(const[k,{n}]of Object.entries(THEMES)){
     const b=document.createElement('button');b.textContent=n;b.dataset.k=k;b.setAttribute('aria-pressed',k===drop);
     b.onclick=()=>{drop=k;for(const o of $('drops').children)o.setAttribute('aria-pressed',o===b);draw()};$('drops').append(b);
